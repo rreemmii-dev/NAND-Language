@@ -1,0 +1,277 @@
+/*
+    This file proposes an implementation of 16-bits signed integers.
+*/
+
+/* ----- LOGICAL OPERATORS ----- */
+
+fun not(x) {
+    return nand(x, x);
+}
+
+fun and(x, y) {
+    return not(nand(x, y));
+}
+
+fun or(x, y) {
+    return nand(not(x), not(y));
+}
+
+fun nor(x, y) {
+    return not(or(x, y));
+}
+
+fun xor(x, y) {
+    return and(or(x, y), or(not(x), not(y)));
+}
+
+fun NOT(X) {
+    RES{16} = 0;
+    for i = 0 to 15 {
+        RES[i] = not(X[i]);
+    }
+    return RES;
+}
+
+fun AND(X, Y) {
+    RES{16} = 0;
+    for i = 0 to 15 {
+        RES[i] = and(X[i], Y[i]);
+    }
+    return RES;
+}
+
+fun NAND(X, Y) {
+    RES{16} = 0;
+    for i = 0 to 15 {
+        RES[i] = nand(X[i], Y[i]);
+    }
+    return RES;
+}
+
+fun OR(X, Y) {
+    RES{16} = 0;
+    for i = 0 to 15 {
+        RES[i] = or(X[i], Y[i]);
+    }
+    return RES;
+}
+
+fun NOR(X, Y) {
+    RES{16} = 0;
+    for i = 0 to 15 {
+        RES[i] = nor(X[i], Y[i]);
+    }
+    return RES;
+}
+
+fun XOR(X, Y) {
+    RES{16} = 0;
+    for i = 0 to 15 {
+        RES[i] = xor(X[i], Y[i]);
+    }
+    return RES;
+}
+
+
+/* ----- CONSTANTS & UTILS ----- */
+
+fun ZERO() {
+    Z{16} = 0;
+    return Z;
+}
+
+fun ONE() {
+    O{16} = 0;
+    O[0] = 1;
+    return O;
+}
+
+fun COPY(X) {
+    RES{16} = 0;
+    for i = 0 to 15 {
+        RES[i] = X[i];
+    }
+    return RES;
+}
+
+
+/* ----- CONDITIONS ----- */
+
+fun is_zero(X) {
+    return not(is_non_zero(X));
+}
+
+fun is_non_zero(X) {
+    res = 0;
+    for i = 0 to 15 {
+        res = or(res, X[i]);
+    }
+    return res;
+}
+
+fun is_negative(X) {
+    return X[15];
+}
+
+fun is_non_negative(X) {
+    return not(is_negative(X));
+}
+
+fun is_positive(X) {
+    return and(is_non_negative(X), not(is_zero(X)));
+}
+
+fun is_non_positive(X) {
+    return not(is_positive(X));
+}
+
+fun is_odd(X) {
+    return X[0];
+}
+
+fun is_even(X) {
+    return not(is_odd(X));
+}
+
+fun if_then_else(return_x, x, y) {
+    return or(and(return_x, x), and(not(return_x), y));
+}
+
+fun IF_THEN_ELSE(return_x, X, Y) {
+    RES{16} = 0;
+    for i = 0 to 15 {
+        RES[i] = if_then_else(return_x, X[i], Y[i]);
+    }
+    return RES;
+}
+
+
+/* ----- ARITHMETIC OPERATORS ----- */
+
+fun half_adder(x, y) {
+    carry = and(x, y);
+    res = xor(x, y);
+    return (carry, res);
+}
+
+fun adder(x, y, z) {
+    carry1, res1 = half_adder(x, y);
+    carry2, res2 = half_adder(res1, z);
+    return (or(carry1, carry2), res2);
+}
+
+fun ADD(X, Y) {
+    carry = 0;
+    SUM{16} = 0;
+    for i = 0 to 15 {
+        c, r = adder(X[i], Y[i], carry);
+        SUM[i] = r;
+        carry = c;
+    }
+    return SUM;
+}
+
+fun INCR(X) {
+    return ADD(X, ONE());
+}
+
+fun MINUS(X) {
+    Y = NOT(X);
+    return INCR(Y);
+}
+
+fun SUB(X, Y) {
+    MINUS_Y = MINUS(Y);
+    return ADD(X, MINUS_Y);
+}
+
+fun DECR(X) {
+    return SUB(X, ONE());
+}
+
+fun LSL(X) {
+    RES{16} = 0;
+    for i = 1 to 15 {
+        RES[i] = X[i - 1];
+    }
+    return RES;
+}
+
+fun LSR(X) {
+    RES{16} = 0;
+    for i = 0 to 14 {
+        RES[i] = X[i + 1];
+    }
+    return RES;
+}
+
+fun MULT(X, Y) {
+    RES = ZERO();
+    for i = 0 to 15 {
+        RES = IF_THEN_ELSE(X[i], ADD(RES, Y), RES);
+        Y = LSL(Y);
+    }
+    return RES;
+}
+
+fun DIV(X, Y) {
+    is_neg = xor(is_negative(X), is_negative(Y));
+    X = ABS(X);
+    Y = ABS(Y);
+    RES{16} = 0;
+    X2{16} = 0;
+    for i = 15 to 0 {
+        X2 = LSL(X2);
+        X2[0] = X[i];
+        RES = LSL(RES);
+        RES[0] = is_non_negative(SUB(X2, Y));
+        X2 = IF_THEN_ELSE(is_non_negative(SUB(X2, Y)), SUB(X2, Y), X2);
+    }
+    RES = IF_THEN_ELSE(is_neg, MINUS(RES), RES);
+    return RES;
+}
+
+fun MOD(X, M) {
+    M = ABS(M);
+    RES = SUB(X, MULT(DIV(X, M), M));
+    RES = IF_THEN_ELSE(is_negative(RES), ADD(RES, M), RES);
+    return RES;
+}
+
+fun POW(X, N) {
+    RES = ONE();
+    for i = 0 to 15 {
+        RES = IF_THEN_ELSE(is_odd(N), MULT(X, RES), RES);
+        X = MULT(X, X);
+        N = LSR(N);
+        continue = not(is_zero(N));
+    }
+    return RES;
+}
+
+fun MAX(X, Y) {
+    return IF_THEN_ELSE(is_positive(SUB(Y, X)), Y, X);
+}
+
+fun MIN(X, Y) {
+    return IF_THEN_ELSE(is_negative(SUB(Y, X)), Y, X);
+}
+
+fun ABS(X) {
+    return IF_THEN_ELSE(is_negative(X), MINUS(X), X);
+}
+
+
+/* ----- MAIN ----- */
+
+fun main() {
+    X = ZERO();
+    X[2] = 1;
+    X = INCR(X);
+    Y = ZERO();
+    Y[3] = 1;
+    debug int16 X;  /* 5 */
+    debug int16 Y;  /* 8 */
+    debug int16 MULT(X, Y);  /* 5 * 8 = 40 */
+    debug int16 POW(MINUS(X), X);  /* (-5) ** 5 = -3125 */
+}
